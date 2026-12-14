@@ -36,11 +36,12 @@ Gratuit, sans abonnement, sans injection dans l'Explorateur.
 
 ## Installation
 
-Il faut Windows 11 en 64 bits. Le dépôt contient le code source : l'installateur se crée avec les commandes de la
-section [Développement](#développement). Il inclut .NET et propose une installation pour tous les utilisateurs
-(droits administrateur) ou pour un seul compte.
+Il faut Windows 11 en 64 bits. Télécharger `Ilot-Setup-<version>.exe` depuis la page
+[Releases](https://github.com/Bill-Peniel/dynamic-ilot-taskbar/releases/latest) et le lancer. Il inclut .NET et propose
+une installation pour tous les utilisateurs (droits administrateur) ou pour un seul compte.
 
-L'installateur n'est pas signé : Windows SmartScreen peut afficher un avertissement.
+L'installateur n'est pas signé : Windows SmartScreen peut afficher un avertissement. Pour continuer :
+« Informations complémentaires », puis « Exécuter quand même ».
 
 ## Utilisation
 
