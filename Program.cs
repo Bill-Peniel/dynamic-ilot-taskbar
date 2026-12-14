@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using Ilot.Services;
+using Ilot.SettingsUi;
 using Microsoft.Win32;
 
 namespace Ilot;
@@ -54,10 +55,21 @@ public static class Program
         island.QuitRequested += app.Shutdown;
         island.SettingsRequested += () =>
         {
-            if (window != null) { window.Activate(); return; }
-            window = new SettingsWindow(settings, () => { taskbar.ApplySettings(); island.ApplySettings(); });
+            if (window != null)
+            {
+                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                window.Activate();
+                return;
+            }
+            window = new SettingsWindow(settings, () =>
+            {
+                SettingsStore.Default.Save(settings);
+                taskbar.ApplySettings();
+                island.ApplySettings();
+            }, app.Shutdown);
             window.Closed += (_, _) => window = null;
             window.Show();
+            window.Activate();
         };
         if (args.Contains("--settings")) app.Dispatcher.BeginInvoke(island.OpenSettings);
 

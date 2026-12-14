@@ -205,6 +205,7 @@ public partial class IslandWindow : Window
     void OnTimerAdd(object sender, RoutedEventArgs e) { _countdown.Add(TimeSpan.FromMinutes(1)); RefreshContent(); }
     void OnTimerStop(object sender, RoutedEventArgs e) { _countdown.Stop(); RefreshContent(); }
 
+    void OnSettings(object sender, RoutedEventArgs e) => OpenSettings();
     void OnPrevious(object sender, RoutedEventArgs e) => _media.Previous();
     void OnPlayPause(object sender, RoutedEventArgs e) => _media.PlayPause();
     void OnNext(object sender, RoutedEventArgs e) => _media.Next();
@@ -353,8 +354,8 @@ public partial class IslandWindow : Window
                 break;
             case View.Expanded:
                 CurrentPage.View.Measure(infinite);
-                Dots.Measure(infinite);
-                target = new(PageWidth + 2, CurrentPage.View.DesiredSize.Height + Math.Max(8, Dots.DesiredSize.Height) + 2);
+                Footer.Measure(infinite);
+                target = new(PageWidth + 2, CurrentPage.View.DesiredSize.Height + Footer.DesiredSize.Height + 2);
                 break;
             default:
                 Compact.Measure(infinite);

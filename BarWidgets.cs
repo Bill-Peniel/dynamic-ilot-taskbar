@@ -63,8 +63,18 @@ public sealed class BarWidgets : IDisposable
         using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
             _light = k?.GetValue("SystemUsesLightTheme") is 1;
 
-        var items = Enum.GetValues<BarItem>().Where(_settings.BarItems.Contains).ToList();
-        var left = _settings.BarSide switch
+        var (left, right) = Split(_settings);
+        _left.Child = Build(left);
+        _right.Child = Build(right);
+        _ticks = 0;
+        Refresh();
+    }
+
+    // Icons on each side of the bar, in display order.
+    public static (List<BarItem> Left, List<BarItem> Right) Split(Settings s)
+    {
+        var items = Enum.GetValues<BarItem>().Where(s.BarItems.Contains).ToList();
+        List<BarItem> left = s.BarSide switch
         {
             BarSide.Left => items,
             // Balanced: the clock on one side, or half of the icons if there is no clock.
@@ -72,10 +82,7 @@ public sealed class BarWidgets : IDisposable
                 ? items.Where(ClockItems.Contains).ToList() : items.Take(items.Count / 2).ToList(),
             _ => [],
         };
-        _left.Child = Build(left);
-        _right.Child = Build(items.Except(left).ToList());
-        _ticks = 0;
-        Refresh();
+        return (left, items.Except(left).ToList());
     }
 
     StackPanel? Build(List<BarItem> items)

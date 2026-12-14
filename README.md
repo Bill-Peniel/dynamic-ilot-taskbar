@@ -23,6 +23,8 @@ Gratuit, sans abonnement, sans injection dans l'Explorateur.
 | **Étagère** | **Performances** | |
 | <img src="docs/etagere.png" width="280" alt="Fichiers gardés sous la main"> | <img src="docs/performances.png" width="280" alt="Processeur, mémoire, carte graphique, disque et réseau"> | |
 
+<img src="docs/reglages.png" width="720" alt="Fenêtre de réglages, avec un aperçu en direct de la barre">
+
 *Images réalisées avec des données de démonstration.*
 
 ## Fonctions
@@ -60,6 +62,7 @@ L'installateur n'est pas signé : Windows SmartScreen peut afficher un avertisse
 | Glisser, molette ou pavé tactile dans l'île ouverte | Change de page |
 | Secouer la souris | Masque l'île, ou la réaffiche |
 | Déposer des fichiers sur l'île | Les range dans l'étagère |
+| Roue dentée dans l'île ouverte | Ouvre les réglages |
 | Clic droit sur l'île | Réglages, quitter |
 | Souris dans le coin inférieur droit de l'écran | Affiche l'heure et les icônes système d'origine |
 | Relancer `Ilot.exe` | Ouvre les réglages |
@@ -121,7 +124,8 @@ de `Ilot.csproj`, sinon rien n'est publié.
 | `IslandWindow*`, `IslandSurface.cs` | L'île et sa forme |
 | `Pages/` | Les pages de l'île |
 | `TaskbarStyler.cs`, `BarWidgets.cs`, `BackdropWindow.cs` | La barre, les icônes ajoutées, le fond |
-| `Settings.cs`, `SettingsStore.cs`, `SettingsWindow.cs` | Réglages, fichier, fenêtre |
+| `Settings.cs`, `SettingsStore.cs` | Réglages et leur fichier |
+| `SettingsUi/` | Fenêtre de réglages : rubriques, lignes, aperçus |
 | `tests/` | Tests automatisés (xUnit) |
 | `assets/make_icon.py` | Génère le logo (Python et Pillow) |
 
@@ -144,7 +148,8 @@ La découpe et l'opacité sont donc préparées avant, dès que la souris touche
 
 Pour ajouter une page à l'île : une classe `IIslandPage`, à inscrire dans `IslandWindow.InitPages`.
 
-Pour ajouter un fond : une valeur dans `BarStyle`, un cas dans `Pill.Build`, une vignette dans `StylePicker`.
+Pour ajouter un fond : une valeur dans `BarStyle`, un cas dans `Pill.Build`, une vignette dans
+`Previews.Strip` et `SettingsWindow.BarPage`.
 
 ## Licence
 
