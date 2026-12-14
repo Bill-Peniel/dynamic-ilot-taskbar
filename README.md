@@ -104,15 +104,17 @@ Installation silencieuse : `/VERYSILENT /ALLUSERS` ou `/VERYSILENT /CURRENTUSER`
 À chaque envoi sur `main` et à chaque pull request, GitHub Actions compile, lance les tests, crée l'installateur, puis
 l'installe et le désinstalle. L'installateur reste téléchargeable 14 jours depuis l'onglet Actions.
 
-Pour publier une version, changer `<Version>` dans `Ilot.csproj`, faire un commit, puis :
+Pour publier une version, changer `<Version>` dans `Ilot.csproj`, décrire les nouveautés dans
+[CHANGELOG.md](CHANGELOG.md), faire un commit, puis :
 
 ```powershell
 git tag v1.2.0
 git push origin main v1.2.0
 ```
 
-Les mêmes vérifications tournent, puis la release est créée avec l'installateur. Le tag doit correspondre à la version
-de `Ilot.csproj`, sinon rien n'est publié.
+Les mêmes vérifications tournent, puis la release est créée avec l'installateur. Sa description reprend la
+partie de `CHANGELOG.md` sur cette version. Si cette partie manque, ou si le tag ne correspond pas à `Ilot.csproj`,
+rien n'est publié.
 
 ### Organisation
 
