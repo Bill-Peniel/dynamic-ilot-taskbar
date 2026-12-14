@@ -1,8 +1,3 @@
-using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.Win32;
-
 namespace Ilot;
 
 public enum TrayMode { Hover, Always, Hidden }
@@ -38,40 +33,4 @@ public class Settings
     public bool BarHover { get; set; } = true;
     public BarAnimation BarAnimation { get; set; } = BarAnimation.Flow;
     public TrayMode Tray { get; set; } = TrayMode.Hover;
-
-    static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ilot", "settings.json");
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
-
-    public static Settings Load()
-    {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new(); }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
-    }
-
-    public void Save()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
-    }
-
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-
-    // An installed copy takes over the startup entry left by another one (dev build, old folder).
-    public static void RepairStartupPath()
-    {
-        if (RunAtStartup && File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"))) RunAtStartup = true;
-    }
-
-    [JsonIgnore]
-    public static bool RunAtStartup
-    {
-        get { using var k = Registry.CurrentUser.OpenSubKey(RunKey); return k?.GetValue("Ilot") != null; }
-        set
-        {
-            using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) k.SetValue("Ilot", $"\"{Environment.ProcessPath}\"");
-            else k.DeleteValue("Ilot", false);
-        }
-    }
 }

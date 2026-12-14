@@ -1,5 +1,6 @@
 using System.Windows.Automation;
 using System.Windows.Threading;
+using Ilot.Core;
 
 namespace Ilot;
 
@@ -18,7 +19,7 @@ public class TaskbarStyler : IDisposable
     IntPtr _bar;
     double _left, _right, _alpha = 1;
     DateTime _trayUntil;
-    (int, int, int, int, int, int, (int, int, int, int)) _appliedRegion;
+    (int, int, int, int, int, int, Box) _appliedRegion;
     byte _appliedAlpha = 255;
     (int, int, int, int) _appliedPos;
     bool _active;
@@ -86,8 +87,7 @@ public class TaskbarStyler : IDisposable
         double scale = Native.GetDpiForWindow(bar) / 96.0;
         double pad = _settings.BarPadding * scale;
         double leftW = (_widgets?.LeftWidth ?? 0) * scale, rightW = (_widgets?.RightWidth ?? 0) * scale;
-        double targetL = Math.Max(r.Left, b[0] - (leftW > 0 ? leftW : pad)) - r.Left;
-        double targetR = Math.Min(r.Right, b[1] + (rightW > 0 ? rightW : pad)) - r.Left;
+        var (targetL, targetR) = BarLayout.Target(r.Left, r.Right, b[0], b[1], leftW, rightW, pad);
         if (!_active) { _left = 0; _right = r.Width; _appliedRegion = default; _appliedAlpha = 0; _appliedPos = default; _active = true; }
 
         Native.GetCursorPos(out var p);
@@ -104,35 +104,22 @@ public class TaskbarStyler : IDisposable
 
         // Ease towards the target; run at ~60 fps only while something moves.
         double targetAlpha = Math.Min(1, _settings.BarOpacity + (hover && _settings.BarHover ? 0.22 : 0));
-        _left = Ease(_left, targetL, 0.5);
-        _right = Ease(_right, targetR, 0.5);
-        _alpha = Ease(_alpha, targetAlpha, 0.01);
+        _left = BarLayout.Ease(_left, targetL, 0.5);
+        _right = BarLayout.Ease(_right, targetR, 0.5);
+        _alpha = BarLayout.Ease(_alpha, targetAlpha, 0.01);
         if (_left != targetL || _right != targetR || _alpha != targetAlpha) Faster(16);
 
         int trayL = tray ? Math.Max((int)_right + 4, b[2] - (int)pad - r.Left) : -1;
-        // Our own icons sit between the pill edges and the real icons.
-        double barL = Math.Min(_left + leftW, _right), barR = Math.Max(_right - rightW, barL);
-        int screenH = Native.GetSystemMetrics(1);
-        bool slidOut = r.Top >= screenH - 4; // auto-hidden, 2 px left on screen
-        bool sliding = !slidOut && r.Top > screenH - r.Height;
-        bool armed = slidOut && inBar; // mouse on the bottom edge: the bar is about to slide in
-        bool overIcons = hover && !slidOut && (p.X < r.Left + barL || p.X >= r.Left + barR);
-
-        // Bits of the real taskbar kept outside the pill to catch the mouse:
-        int x = p.X - r.Left, y = p.Y - r.Top;
-        (int, int, int, int) keep =
-            armed ? (x - 5, 1, x + 6, 2)             // a speck under the cursor
-            : slidOut ? (0, 1, r.Width, 2)           // the whole bottom line of the screen
-            : overIcons ? (x - 1, y - 1, x + 2, y + 2) // else Windows thinks the mouse left and hides the bar
-            : default;
+        var s = BarLayout.Compute(new(r.Top, r.Width, r.Height, Native.GetSystemMetrics(1),
+            _left, _right, leftW, rightW, p.X - r.Left, p.Y - r.Top, hover));
         // Explorer answers nobody while it slides the bar in, so a call would freeze us until the end.
         // Everything is prepared beforehand, in the armed state.
-        if (!sliding) ApplyRegion(bar, r, scale, (int)barL, (int)barR, trayL, keep);
-        if (!sliding || _appliedAlpha <= 1) ApplyAlpha(bar, slidOut && !armed);
-        ApplyBackdrop(bar, r, scale, (int)barL, (int)barR, trayL, slidOut);
+        if (!s.Sliding) ApplyRegion(bar, r, scale, s.IconsLeft, s.IconsRight, trayL, s.Keep);
+        if (!s.Sliding || _appliedAlpha <= 1) ApplyAlpha(bar, s.SlidOut && !s.Armed);
+        ApplyBackdrop(bar, r, scale, s.IconsLeft, s.IconsRight, trayL, s.SlidOut);
 
-        _widgets?.TrackMouse(overIcons ? new(p.X - r.Left, p.Y - r.Top) : null, scale);
-        if (overIcons) Faster(16); // do not miss a quick click
+        _widgets?.TrackMouse(s.OverOwnIcons ? new(p.X - r.Left, p.Y - r.Top) : null, scale);
+        if (s.OverOwnIcons) Faster(16); // do not miss a quick click
     }
 
     void Faster(int ms)
@@ -140,13 +127,7 @@ public class TaskbarStyler : IDisposable
         if (_timer.Interval.TotalMilliseconds > ms) _timer.Interval = TimeSpan.FromMilliseconds(ms);
     }
 
-    static double Ease(double current, double target, double epsilon)
-    {
-        double next = current + (target - current) * 0.2;
-        return Math.Abs(next - target) < epsilon ? target : next;
-    }
-
-    void ApplyRegion(IntPtr bar, Native.RECT r, double scale, int barL, int barR, int trayL, (int L, int T, int R, int B) keep)
+    void ApplyRegion(IntPtr bar, Native.RECT r, double scale, int barL, int barR, int trayL, Box keep)
     {
         var wanted = ((int)_left, (int)_right, barL, barR, trayL, r.Height, keep);
         bool lost = Native.GetWindowRgnBox(bar, out _) == 0;
@@ -156,7 +137,7 @@ public class TaskbarStyler : IDisposable
         int d = (int)(_settings.BarRadius * scale * 2);
         var rgn = Native.CreateRoundRectRgn((int)_left, Inset, (int)_right + 1, r.Height - Inset + 1, d, d);
         Combine(Native.CreateRectRgn(barL, 0, barR + (barR == (int)_right ? 1 : 0), r.Height), 1); // RGN_AND
-        if (keep.R > keep.L) Combine(Native.CreateRectRgn(keep.L, keep.T, keep.R, keep.B), 2); // RGN_OR
+        if (!keep.IsEmpty) Combine(Native.CreateRectRgn(keep.Left, keep.Top, keep.Right, keep.Bottom), 2); // RGN_OR
         if (trayL >= 0) Combine(Native.CreateRoundRectRgn(trayL, Inset, r.Width + 1, r.Height - Inset + 1, d, d), 2);
         // On success the system owns the region.
         if (Native.SetWindowRgn(bar, rgn, true) == 0) Native.DeleteObject(rgn);

@@ -1,3 +1,4 @@
+using Ilot.Core;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
@@ -5,33 +6,33 @@ namespace Ilot.Services;
 
 public class NotificationService
 {
+    static readonly TimeSpan Period = TimeSpan.FromSeconds(1.5), AfterFailure = TimeSpan.FromSeconds(15);
+
     HashSet<uint>? _seen;
 
-    public string Status { get; private set; } = "non démarré";
     public event Action<string, string>? Received; // raised on a worker thread
 
     public async Task RunAsync(Func<bool> enabled, CancellationToken ct)
     {
-        try
+        UserNotificationListener? listener = null;
+        using var denied = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        // Polling: the change event needs package identity.
+        await RetryLoop.RunAsync(async () =>
         {
-            var listener = UserNotificationListener.Current;
-            var access = await listener.RequestAccessAsync();
-            Status = access.ToString();
-            if (access != UserNotificationListenerAccessStatus.Allowed) return;
-
-            // Polling: the change event needs package identity.
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.5));
-            while (await timer.WaitForNextTickAsync(ct))
+            if (listener == null)
             {
-                if (!enabled()) { _seen = null; continue; }
-                var list = await listener.GetNotificationsAsync(NotificationKinds.Toast);
-                var fresh = _seen == null ? [] : list.Where(n => !_seen.Contains(n.Id)).ToList();
-                _seen = [.. list.Select(n => n.Id)];
-                if (fresh.MaxBy(n => n.CreationTime) is { } last) Publish(last);
+                var candidate = UserNotificationListener.Current;
+                var access = await candidate.RequestAccessAsync();
+                Log.Write("Notifications : " + access);
+                if (access != UserNotificationListenerAccessStatus.Allowed) { denied.Cancel(); return; }
+                listener = candidate;
             }
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception e) { Status = "indisponible : " + e.Message; }
+            if (!enabled()) { _seen = null; return; }
+            var list = await listener.GetNotificationsAsync(NotificationKinds.Toast);
+            var fresh = _seen == null ? [] : list.Where(n => !_seen.Contains(n.Id)).ToList();
+            _seen = [.. list.Select(n => n.Id)];
+            if (fresh.MaxBy(n => n.CreationTime) is { } last) Publish(last);
+        }, Period, AfterFailure, e => { Log.Write(e); listener = null; }, denied.Token);
     }
 
     void Publish(UserNotification n)

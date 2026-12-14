@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Ilot.Core;
 using Ilot.Services;
 using Forms = System.Windows.Forms;
 
@@ -30,10 +31,8 @@ public partial class IslandWindow : Window
     Size _size;
     int _ticks;
     MediaInfo? _shownMedia;
-    Forms.PowerLineStatus? _power;
-    bool _lowWarned;
-    DateTime? _timerEnd;
-    TimeSpan? _timerPaused;
+    readonly BatteryAlerts _batteryAlerts = new();
+    readonly Countdown _countdown = new();
 
     public event Action? SettingsRequested;
     public event Action? QuitRequested;
@@ -156,62 +155,35 @@ public partial class IslandWindow : Window
         int pct = (int)Math.Round(s.BatteryLifePercent * 100);
         bool plugged = s.PowerLineStatus == Forms.PowerLineStatus.Online;
         BatteryText.Text = $"{pct} %";
-        BatteryIcon.Text = plugged ? "\uEBB5" : pct <= 20 ? "\uEBA2" : pct <= 60 ? "\uEBA5" : "\uEBAA";
-        BatteryIcon.Foreground = plugged ? Brushes.LightGreen : pct <= 20 ? Brushes.Tomato : Brushes.White;
+        BatteryIcon.Text = plugged ? "\uEBB5" : pct <= BatteryAlerts.LowPercent ? "\uEBA2" : pct <= 60 ? "\uEBA5" : "\uEBAA";
+        BatteryIcon.Foreground = plugged ? Brushes.LightGreen : pct <= BatteryAlerts.LowPercent ? Brushes.Tomato : Brushes.White;
 
-        if (_settings.ShowBattery)
+        switch (_batteryAlerts.Update(pct, plugged, _settings.ShowBattery))
         {
-            if (_power != null && _power != s.PowerLineStatus)
-                ShowToast(BatteryIcon.Text, plugged ? "En charge" : "Sur batterie", null, null, 2.5, $"{pct} %");
-            if (!plugged && pct <= 20 && !_lowWarned)
-            {
-                _lowWarned = true;
-                ShowToast(BatteryIcon.Text, "Batterie faible", null, null, 4, $"{pct} %");
-            }
+            case BatteryAlert.PluggedIn: ShowToast(BatteryIcon.Text, "En charge", null, null, 2.5, $"{pct} %"); break;
+            case BatteryAlert.Unplugged: ShowToast(BatteryIcon.Text, "Sur batterie", null, null, 2.5, $"{pct} %"); break;
+            case BatteryAlert.Low: ShowToast(BatteryIcon.Text, "Batterie faible", null, null, 4, $"{pct} %"); break;
         }
-        if (plugged) _lowWarned = false;
-        _power = s.PowerLineStatus;
     }
 
     // ---- Timer ----
 
-    TimeSpan? Remaining => _timerPaused ?? (_timerEnd is { } end ? end - DateTime.Now : null);
-
     void PollTimer()
     {
-        if (_timerPaused != null || _timerEnd is not { } end || end > DateTime.Now) return;
-        _timerEnd = null;
+        if (!_countdown.Expire(DateTime.Now)) return;
         SystemSounds.Exclamation.Play();
         ShowToast("\uE916", "Minuteur terminé", null, null, 6);
     }
 
     void OnTimerStart(object sender, RoutedEventArgs e)
     {
-        _timerPaused = null;
-        _timerEnd = DateTime.Now.AddMinutes(int.Parse((string)((Button)sender).Tag));
+        _countdown.Start(TimeSpan.FromMinutes(int.Parse((string)((Button)sender).Tag)), DateTime.Now);
         RefreshContent();
     }
 
-    void OnTimerPause(object sender, RoutedEventArgs e)
-    {
-        if (_timerPaused is { } left) { _timerEnd = DateTime.Now + left; _timerPaused = null; }
-        else _timerPaused = Remaining;
-        RefreshContent();
-    }
-
-    void OnTimerAdd(object sender, RoutedEventArgs e)
-    {
-        if (_timerPaused != null) _timerPaused += TimeSpan.FromMinutes(1);
-        else _timerEnd = _timerEnd?.AddMinutes(1);
-        RefreshContent();
-    }
-
-    void OnTimerStop(object sender, RoutedEventArgs e)
-    {
-        _timerEnd = null;
-        _timerPaused = null;
-        RefreshContent();
-    }
+    void OnTimerPause(object sender, RoutedEventArgs e) { _countdown.TogglePause(DateTime.Now); RefreshContent(); }
+    void OnTimerAdd(object sender, RoutedEventArgs e) { _countdown.Add(TimeSpan.FromMinutes(1)); RefreshContent(); }
+    void OnTimerStop(object sender, RoutedEventArgs e) { _countdown.Stop(); RefreshContent(); }
 
     void OnPrevious(object sender, RoutedEventArgs e) => _media.Previous();
     void OnPlayPause(object sender, RoutedEventArgs e) => _media.PlayPause();
@@ -235,13 +207,13 @@ public partial class IslandWindow : Window
         RefreshMedia();
         _calendar.Refresh();
 
-        var left = Remaining;
+        var left = _countdown.Remaining(now);
         TimerPresets.Visibility = If(left == null);
         TimerRunning.Visibility = CompactTimer.Visibility = If(left != null);
         if (left is { } l)
         {
             TimerText.Text = CompactTimerText.Text = Clock(l < TimeSpan.Zero ? TimeSpan.Zero : l);
-            TimerPauseButton.Content = _timerPaused != null ? "Reprendre" : "Pause";
+            TimerPauseButton.Content = _countdown.IsPaused ? "Reprendre" : "Pause";
         }
 
         var game = _settings.ShowGames ? _games.Current : null;

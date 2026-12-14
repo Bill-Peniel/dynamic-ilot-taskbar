@@ -16,7 +16,7 @@ public class SettingsWindow : Window
     {
         // Sliders fire dozens of changes per second: group them.
         var pending = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
-        void Flush() { if (!pending.IsEnabled) return; pending.Stop(); s.Save(); apply(); }
+        void Flush() { if (!pending.IsEnabled) return; pending.Stop(); SettingsStore.Default.Save(s); apply(); }
         pending.Tick += (_, _) => Flush();
         Closed += (_, _) => Flush();
         _apply = () => { if (!pending.IsEnabled) pending.Start(); };
@@ -65,8 +65,8 @@ public class SettingsWindow : Window
         Choice("Zone système d'origine", ["Au survol du coin", "Toujours visible", "Masquée"], (int)s.Tray, i => s.Tray = (TrayMode)i);
 
         Header("Général");
-        var startup = new CheckBox { Content = "Lancer avec Windows", IsChecked = Settings.RunAtStartup };
-        startup.Click += (_, _) => Settings.RunAtStartup = startup.IsChecked == true;
+        var startup = new CheckBox { Content = "Lancer avec Windows", IsChecked = StartupEntry.Enabled };
+        startup.Click += (_, _) => StartupEntry.Enabled = startup.IsChecked == true;
         _panel.Children.Add(startup);
     }
 

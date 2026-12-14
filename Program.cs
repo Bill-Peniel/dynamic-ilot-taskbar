@@ -18,7 +18,7 @@ public static class Program
             return;
         }
         if (args.Contains("--restore")) { TaskbarStyler.Restore(); return; }
-        if (args.Contains("--enable-startup")) { Settings.RunAtStartup = true; return; } // used by the installer
+        if (args.Contains("--enable-startup")) { StartupEntry.Enabled = true; return; } // used by the installer
 
         using var mutex = new Mutex(true, @"Local\Ilot.Instance", out bool first);
         if (!first) // already running: just bring up its settings
@@ -38,8 +38,8 @@ public static class Program
         app.DispatcherUnhandledException += (_, e) => { Log.Write(e.Exception); e.Handled = true; };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { TaskbarStyler.Restore(); Log.Write(e.ExceptionObject); };
 
-        Settings.RepairStartupPath();
-        var settings = Settings.Load();
+        StartupEntry.Repair();
+        var settings = SettingsStore.Default.Load();
         var media = new MediaService();
         var notifications = new NotificationService();
         using var cts = new CancellationTokenSource();
@@ -63,7 +63,7 @@ public static class Program
         SystemEvents.SessionEnding += (_, _) => TaskbarStyler.Restore();
         _ = Task.Run(media.StartAsync).ContinueWith(t => Log.Write(t.Exception), TaskContinuationOptions.OnlyOnFaulted);
         _ = Task.Run(() => notifications.RunAsync(() => settings.ShowNotifications, cts.Token))
-            .ContinueWith(_ => Log.Write("Notifications : " + notifications.Status));
+            .ContinueWith(t => Log.Write(t.Exception), TaskContinuationOptions.OnlyOnFaulted);
 
         try { app.Run(); }
         finally { cts.Cancel(); }
