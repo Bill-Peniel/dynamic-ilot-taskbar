@@ -115,3 +115,7 @@ Pendant que la barre masquée glisse à l'écran, l'Explorateur ne répond plus 
 La découpe et l'opacité sont donc préparées avant, dès que la souris touche le bas de l'écran.
 
 Pour ajouter un fond : une valeur dans `BarStyle`, un cas dans `Pill.Build`, une vignette dans `StylePicker`.
+
+## Licence
+
+[MIT](LICENSE)
