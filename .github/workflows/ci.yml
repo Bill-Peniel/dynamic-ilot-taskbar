@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # release.yml reuses these jobs
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build Ilot.csproj -c Release
+      - name: Test
+        run: dotnet test tests/Ilot.Tests
+
+  setup:
+    needs: test
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the installer
+        run: ./build-setup.ps1
+      - name: Install and uninstall silently
+        run: |
+          $setup = Get-Item dist/Ilot-Setup-*.exe
+          $target = "$env:RUNNER_TEMP\Ilot"
+          $p = Start-Process $setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/ALLUSERS', "/DIR=$target" -Wait -PassThru
+          if ($p.ExitCode -or -not (Test-Path "$target\Ilot.exe")) { throw "install failed ($($p.ExitCode))" }
+          $p = Start-Process "$target\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path "$target\Ilot.exe")) { throw "uninstall failed ($($p.ExitCode))" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setup
+          path: dist/Ilot-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 14

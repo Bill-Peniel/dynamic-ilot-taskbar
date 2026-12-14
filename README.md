@@ -7,6 +7,8 @@
 **Une île dynamique et une barre des tâches stylisée pour Windows 11.**
 Gratuit, sans abonnement, sans injection dans l'Explorateur.
 
+[![CI](https://github.com/Bill-Peniel/dynamic-ilot-taskbar/actions/workflows/ci.yml/badge.svg)](https://github.com/Bill-Peniel/dynamic-ilot-taskbar/actions/workflows/ci.yml)
+
 <img src="docs/compacte.png" width="177" alt="L'île au repos : pochette, heure, minuteur">
 
 </div>
@@ -83,6 +85,21 @@ powershell -ExecutionPolicy Bypass -File build-setup.ps1
 
 Le dernier script crée `dist\Ilot-Setup-<version>.exe` ; la version vient de `Ilot.csproj`.
 Installation silencieuse : `/VERYSILENT /ALLUSERS` ou `/VERYSILENT /CURRENTUSER`.
+
+### Intégration et déploiement continus
+
+À chaque envoi sur `main` et à chaque pull request, GitHub Actions compile, lance les tests, crée l'installateur, puis
+l'installe et le désinstalle. L'installateur reste téléchargeable 14 jours depuis l'onglet Actions.
+
+Pour publier une version, changer `<Version>` dans `Ilot.csproj`, faire un commit, puis :
+
+```powershell
+git tag v1.2.0
+git push origin main v1.2.0
+```
+
+Les mêmes vérifications tournent, puis la release est créée avec l'installateur. Le tag doit correspondre à la version
+de `Ilot.csproj`, sinon rien n'est publié.
 
 ### Organisation
 
