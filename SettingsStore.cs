@@ -48,7 +48,12 @@ public class SettingsStore(string folder, Action<object?>? log = null)
         {
             if (!File.Exists(path)) return null;
             var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Json);
-            if (settings != null) settings.BarItems ??= []; // "null" in a hand-edited file
+            if (settings != null) // "null" in a hand-edited file
+            {
+                settings.BarItems ??= [];
+                settings.ShelfFiles ??= [];
+                settings.WeatherCity ??= "";
+            }
             return settings;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { log?.Invoke(e); return null; }

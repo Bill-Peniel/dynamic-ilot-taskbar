@@ -9,24 +9,31 @@ Gratuit, sans abonnement, sans injection dans l'Explorateur.
 
 [![CI](https://github.com/Bill-Peniel/dynamic-ilot-taskbar/actions/workflows/ci.yml/badge.svg)](https://github.com/Bill-Peniel/dynamic-ilot-taskbar/actions/workflows/ci.yml)
 
-<img src="docs/compacte.png" width="177" alt="L'île au repos : pochette, heure, minuteur">
+<img src="docs/encoche.png" width="212" alt="Style encoche de MacBook">
+
+<img src="docs/compacte.png" width="177" alt="Style pilule flottante">
 
 </div>
 
 ## Aperçu
 
-| Accueil | Calendrier | Performances |
+| Accueil | Calendrier | Météo |
 | :---: | :---: | :---: |
-| <img src="docs/accueil.png" width="280" alt="Heure, musique en cours et minuteur"> | <img src="docs/calendrier.png" width="280" alt="Calendrier du mois"> | <img src="docs/performances.png" width="280" alt="Processeur, mémoire et carte graphique"> |
+| <img src="docs/accueil.png" width="280" alt="Heure, musique en cours et minuteur"> | <img src="docs/calendrier.png" width="280" alt="Calendrier du mois"> | <img src="docs/meteo.png" width="280" alt="Météo du jour et prévisions sur cinq jours"> |
+| **Étagère** | **Performances** | |
+| <img src="docs/etagere.png" width="280" alt="Fichiers gardés sous la main"> | <img src="docs/performances.png" width="280" alt="Processeur, mémoire, carte graphique, disque et réseau"> | |
 
 *Images réalisées avec des données de démonstration.*
 
 ## Fonctions
 
 **L'île**
+- Deux styles : pilule flottante ou encoche de MacBook, avec un fond plus ou moins transparent.
 - Musique en cours avec commandes, volume, batterie, heure et minuteur.
-- Notifications Windows et jeu en cours.
-- Trois pages à faire glisser : accueil, calendrier, performances.
+- Notifications Windows, jeu en cours, voyants de caméra et de micro avec le nom de l'application.
+- Cinq pages à faire glisser : accueil, calendrier, météo (désactivée par défaut), étagère, performances.
+- L'étagère garde jusqu'à dix fichiers sous la main : les déposer sur l'île, puis les reprendre dans n'importe quelle
+  fenêtre. Elle ne retient que leur emplacement et n'en donne que des copies.
 - Se masque en plein écran, ou quand on secoue la souris.
 
 **La barre des tâches**
@@ -52,6 +59,7 @@ L'installateur n'est pas signé : Windows SmartScreen peut afficher un avertisse
 | Survoler l'île | L'ouvre |
 | Glisser, molette ou pavé tactile dans l'île ouverte | Change de page |
 | Secouer la souris | Masque l'île, ou la réaffiche |
+| Déposer des fichiers sur l'île | Les range dans l'étagère |
 | Clic droit sur l'île | Réglages, quitter |
 | Souris dans le coin inférieur droit de l'écran | Affiche l'heure et les icônes système d'origine |
 | Relancer `Ilot.exe` | Ouvre les réglages |
@@ -62,7 +70,9 @@ L'installateur n'est pas signé : Windows SmartScreen peut afficher un avertisse
 | `Ilot.exe --quit` | Ferme l'instance en cours et restaure la barre |
 | `Ilot.exe --restore` | Répare la barre si l'app a été tuée de force |
 
-Les réglages et le journal sont dans `%APPDATA%\Ilot`. Ilot n'envoie aucune donnée sur Internet.
+Les réglages et le journal sont dans `%APPDATA%\Ilot`. Ilot n'utilise Internet que pour la
+météo : si vous l'activez, il envoie le nom de votre ville, puis ses coordonnées, à [Open-Meteo](https://open-meteo.com/)
+(données sous licence CC BY 4.0).
 
 ## Limites
 
@@ -106,9 +116,10 @@ de `Ilot.csproj`, sinon rien n'est publié.
 | Emplacement | Rôle |
 | --- | --- |
 | `Program.cs` | Démarrage, instance unique, liaison des objets |
-| `Core/` | Logique pure, sans appel à Windows : minuteur, alertes de batterie, géométrie de la barre |
-| `Services/` | Accès à Windows : musique, volume, notifications, jeux, performances, secousse |
-| `IslandWindow*`, `IslandPages.cs` | L'île et ses pages |
+| `Core/` | Logique pure, sans appel à Windows : minuteur, batterie, étagère, météo, géométrie de la barre |
+| `Services/` | Accès à Windows : musique, volume, notifications, jeux, performances, secousse, caméra et micro, météo |
+| `IslandWindow*`, `IslandSurface.cs` | L'île et sa forme |
+| `Pages/` | Les pages de l'île |
 | `TaskbarStyler.cs`, `BarWidgets.cs`, `BackdropWindow.cs` | La barre, les icônes ajoutées, le fond |
 | `Settings.cs`, `SettingsStore.cs`, `SettingsWindow.cs` | Réglages, fichier, fenêtre |
 | `tests/` | Tests automatisés (xUnit) |
@@ -130,6 +141,8 @@ La position des icônes vient de UI Automation.
 
 Pendant que la barre masquée glisse à l'écran, l'Explorateur ne répond plus et tout appel sur sa fenêtre bloque.
 La découpe et l'opacité sont donc préparées avant, dès que la souris touche le bas de l'écran.
+
+Pour ajouter une page à l'île : une classe `IIslandPage`, à inscrire dans `IslandWindow.InitPages`.
 
 Pour ajouter un fond : une valeur dans `BarStyle`, un cas dans `Pill.Build`, une vignette dans `StylePicker`.
 

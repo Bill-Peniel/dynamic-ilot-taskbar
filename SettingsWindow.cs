@@ -30,13 +30,20 @@ public class SettingsWindow : Window
 
         Header("Île dynamique");
         Check("Afficher l'île", s.IslandEnabled, v => s.IslandEnabled = v);
+        Choice("Style", ["Pilule flottante", "Encoche de MacBook"], (int)s.IslandStyle, i => s.IslandStyle = (IslandStyle)i);
+        Range("Opacité du fond", 0.2, 1, s.IslandOpacity, v => s.IslandOpacity = v);
+        Check("Fond opaque quand l'île est ouverte", s.IslandSolidWhenOpen, v => s.IslandSolidWhenOpen = v);
         Check("Musique en cours", s.ShowMedia, v => s.ShowMedia = v);
         Check("Volume", s.ShowVolume, v => s.ShowVolume = v);
         Check("Batterie", s.ShowBattery, v => s.ShowBattery = v);
         Check("Notifications", s.ShowNotifications, v => s.ShowNotifications = v);
         Check("Jeu en cours", s.ShowGames, v => s.ShowGames = v);
+        Check("Voyants caméra et micro", s.ShowPrivacy, v => s.ShowPrivacy = v);
         Check("Page calendrier", s.ShowCalendar, v => s.ShowCalendar = v);
-        Check("Page performances (processeur, mémoire, GPU)", s.ShowSystem, v => s.ShowSystem = v);
+        Check("Page performances (processeur, mémoire, GPU, disque, réseau)", s.ShowSystem, v => s.ShowSystem = v);
+        Check("Page étagère (fichiers déposés sur l'île)", s.ShowShelf, v => s.ShowShelf = v);
+        Check("Page météo (envoie le nom de la ville à open-meteo.com)", s.ShowWeather, v => s.ShowWeather = v);
+        TextRow("Ville pour la météo", s.WeatherCity, v => s.WeatherCity = v);
         Check("Secouer la souris pour masquer ou réafficher l'île", s.ShakeToHide, v => s.ShakeToHide = v);
         Check("Masquer en plein écran", s.HideInFullscreen, v => s.HideInFullscreen = v);
         ColorRow("Couleur d'accent", () => s.Accent, v => s.Accent = v);
@@ -139,6 +146,17 @@ public class SettingsWindow : Window
         var combo = new ComboBox { ItemsSource = options, SelectedIndex = index };
         combo.SelectionChanged += (_, _) => { set(combo.SelectedIndex); _apply(); };
         Row(label, combo);
+    }
+
+    // Applied on Enter or when leaving the box, not at each letter.
+    void TextRow(string label, string value, Action<string> set)
+    {
+        var box = new TextBox { Text = value, MaxLength = 80 };
+        void Commit() { if (box.Text.Trim() == value) return; value = box.Text.Trim(); set(value); _apply(); }
+        box.LostKeyboardFocus += (_, _) => Commit();
+        box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Commit(); };
+        Closing += (_, _) => Commit();
+        Row(label, box);
     }
 
     void ColorRow(string label, Func<string> get, Action<string> set)

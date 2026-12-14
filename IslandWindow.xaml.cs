@@ -23,6 +23,8 @@ public partial class IslandWindow : Window
     readonly MediaService _media;
     readonly VolumeService _volume = new();
     readonly GameService _games = new();
+    readonly PrivacyService _privacy = new();
+    readonly SolidColorBrush _surface = new(Colors.Black);
     readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly DispatcherTimer _toastTimer = new();
     readonly DispatcherTimer _leaveTimer = new() { Interval = TimeSpan.FromMilliseconds(280) };
@@ -45,6 +47,7 @@ public partial class IslandWindow : Window
 
         var handle = new WindowInteropHelper(this).EnsureHandle();
         Native.AddExStyle(handle, Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
+        Island.Background = _surface;
         BuildBars();
         InitPages();
 
@@ -62,8 +65,10 @@ public partial class IslandWindow : Window
         Island.MouseLeave += (_, _) => { _leaveTimer.Stop(); _leaveTimer.Start(); };
         _leaveTimer.Tick += (_, _) =>
         {
+            // Keeps checking until the pointer is really out: WPF misses moves during a file drag.
+            if (_view == View.Expanded && (_dragging || _shelf.DraggingOut || Island.ContextMenu!.IsOpen || IsPointerInside())) return;
             _leaveTimer.Stop();
-            if (!Island.IsMouseOver && !_dragging && !Island.ContextMenu!.IsOpen && _view == View.Expanded) SetView(View.Compact);
+            if (_view == View.Expanded) SetView(View.Compact);
         };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); if (_view == View.Toast) SetView(View.Compact); };
         _clock.Tick += (_, _) => Tick();
@@ -80,6 +85,13 @@ public partial class IslandWindow : Window
 
     public void OpenSettings() => SettingsRequested?.Invoke();
 
+    bool IsPointerInside()
+    {
+        if (!IsVisible || !Native.GetCursorPos(out var p)) return false;
+        var at = Island.PointFromScreen(new(p.X, p.Y));
+        return at.X >= 0 && at.Y >= 0 && at.X < Island.ActualWidth && at.Y < Island.ActualHeight;
+    }
+
     static MenuItem MenuEntry(string text, Action action)
     {
         var item = new MenuItem { Header = text };
@@ -92,6 +104,13 @@ public partial class IslandWindow : Window
         var accent = Ui.Brush(Ui.ReadableOnBlack(Ui.Color(_settings.Accent, Colors.MediumPurple)));
         ToastFill.Background = MediaFill.Background = accent;
         foreach (Rectangle r in Bars.Children) r.Fill = accent;
+        bool notch = _settings.IslandStyle == IslandStyle.Notch;
+        double side = notch ? 16 + IslandSurface.Ear : 16;
+        Island.Notch = notch;
+        Compact.MinWidth = notch ? 170 : 0; // wide enough to look like a real notch
+        Toast.Margin = new Thickness(side, 0, side, 0);
+        _size = default; // the corners depend on the style
+        UpdateSurface();
         ApplyPageSettings();
         RefreshContent();
         UpdateVisibility();
@@ -123,6 +142,7 @@ public partial class IslandWindow : Window
         if (_ticks % 4 != 0) return; // everything below runs once per second
 
         if (_settings.ShowGames) _games.Poll();
+        if (_settings.ShowPrivacy && _ticks % 8 == 0) _privacy.Poll();
         PollBattery();
         PollTimer();
         UpdateVisibility();
@@ -139,7 +159,7 @@ public partial class IslandWindow : Window
         }
         if (!IsVisible) Show();
         Left = (SystemParameters.PrimaryScreenWidth - Width) / 2;
-        Top = 6;
+        Top = Island.Notch ? 0 : 6;
         if (_ticks % 8 == 0)
             Native.SetWindowPos(new WindowInteropHelper(this).Handle, Native.HWND_TOPMOST, 0, 0, 0, 0,
                 Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
@@ -205,7 +225,7 @@ public partial class IslandWindow : Window
         CompactTime.Text = BigTime.Text = now.ToString("HH:mm");
         DateText.Text = now.ToString("dddd d MMMM", Fr);
         RefreshMedia();
-        _calendar.Refresh();
+        foreach (var p in _pages) p.Tick();
 
         var left = _countdown.Remaining(now);
         TimerPresets.Visibility = If(left == null);
@@ -223,7 +243,15 @@ public partial class IslandWindow : Window
             GameName.Text = game.Name;
             GameTime.Text = CompactGameText.Text = Elapsed(now - game.Since);
         }
+        ShowPrivacy(CompactCamera, CameraPanel, CameraText, "Caméra", _privacy.Camera);
+        ShowPrivacy(CompactMicrophone, MicrophonePanel, MicrophoneText, "Micro", _privacy.Microphone);
         Resize();
+    }
+
+    void ShowPrivacy(UIElement compact, UIElement panel, TextBlock text, string device, string? app)
+    {
+        compact.Visibility = panel.Visibility = If(_settings.ShowPrivacy && app != null);
+        text.Text = $"{device} : {app}";
     }
 
     void RefreshMedia()
@@ -284,10 +312,18 @@ public partial class IslandWindow : Window
             Fade(PanelOf(_view), false);
             Fade(PanelOf(view), true);
             _view = view;
-            if (view == View.Expanded) _calendar.ShowToday();
+            UpdateSurface();
             UpdateActivity();
         }
         RefreshContent();
+    }
+
+    // Only the background fades: text and icons stay sharp.
+    void UpdateSurface()
+    {
+        double opacity = _view == View.Expanded && _settings.IslandSolidWhenOpen ? 1 : Math.Clamp(_settings.IslandOpacity, 0.2, 1);
+        _surface.BeginAnimation(SolidColorBrush.ColorProperty,
+            new ColorAnimation(Color.FromArgb((byte)Math.Round(opacity * 255), 0, 0, 0), TimeSpan.FromMilliseconds(220)));
     }
 
     FrameworkElement PanelOf(View v) => v switch { View.Toast => Toast, View.Expanded => Expanded, _ => Compact };
@@ -306,6 +342,7 @@ public partial class IslandWindow : Window
 
     void Resize()
     {
+        Island.UpdateLayout(); // else a change deep inside a panel is measured one tick late
         var infinite = new Size(double.PositiveInfinity, double.PositiveInfinity);
         Size target;
         switch (_view)
@@ -315,15 +352,16 @@ public partial class IslandWindow : Window
                 target = new(tall ? 360 : 290, tall ? 58 : 40);
                 break;
             case View.Expanded:
-                CurrentPage.Measure(infinite);
+                CurrentPage.View.Measure(infinite);
                 Dots.Measure(infinite);
-                target = new(PageWidth + 2, CurrentPage.DesiredSize.Height + Math.Max(8, Dots.DesiredSize.Height) + 2);
+                target = new(PageWidth + 2, CurrentPage.View.DesiredSize.Height + Math.Max(8, Dots.DesiredSize.Height) + 2);
                 break;
             default:
                 Compact.Measure(infinite);
-                target = new(Math.Ceiling(Compact.DesiredSize.Width) + 32, 34);
+                target = new(Math.Ceiling(Compact.DesiredSize.Width) + 32, Island.Notch ? 32 : 34);
                 break;
         }
+        if (Island.Notch) target.Width += 2 * IslandSurface.Ear;
         if (Math.Abs(target.Width - _size.Width) < 1.5 && Math.Abs(target.Height - _size.Height) < 1.5) return;
         _size = target;
 
@@ -331,6 +369,6 @@ public partial class IslandWindow : Window
         var time = TimeSpan.FromMilliseconds(360);
         Island.BeginAnimation(WidthProperty, new DoubleAnimation(target.Width, time) { EasingFunction = ease });
         Island.BeginAnimation(HeightProperty, new DoubleAnimation(target.Height, time) { EasingFunction = ease });
-        Island.CornerRadius = new CornerRadius(_view == View.Expanded ? 26 : target.Height / 2);
+        Island.CornerRadius = new CornerRadius(_view == View.Expanded ? 26 : Island.Notch ? 12 : target.Height / 2);
     }
 }

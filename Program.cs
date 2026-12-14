@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Threading;
 using Ilot.Services;
 using Microsoft.Win32;
 
@@ -30,6 +31,8 @@ public static class Program
         using var openSettings = new EventWaitHandle(false, EventResetMode.AutoReset, SettingsSignal);
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        // Normally set by Run: without it, async work started by the constructors would resume on another thread.
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         app.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
             Source = new Uri("pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml"),

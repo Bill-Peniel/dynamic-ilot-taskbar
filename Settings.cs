@@ -1,5 +1,6 @@
 namespace Ilot;
 
+public enum IslandStyle { Pill, Notch }
 public enum TrayMode { Hover, Always, Hidden }
 public enum BarAnimation { None, Flow, Breathe }
 public enum BarStyle { Gradient, Solid, LiquidGlass, Frosted, Neon, Aurora, Transparent }
@@ -17,7 +18,15 @@ public class Settings
     public bool HideInFullscreen { get; set; } = true;
     public bool ShowCalendar { get; set; } = true;
     public bool ShowSystem { get; set; } = true;
+    public bool ShowShelf { get; set; } = true;
+    public bool ShowPrivacy { get; set; } = true;
+    public bool ShowWeather { get; set; } // uses the Internet
+    public string WeatherCity { get; set; } = "";
+    public List<string> ShelfFiles { get; set; } = [];
     public bool ShakeToHide { get; set; } = true;
+    public IslandStyle IslandStyle { get; set; } = IslandStyle.Pill;
+    public double IslandOpacity { get; set; } = 1;
+    public bool IslandSolidWhenOpen { get; set; } = true;
     public string Accent { get; set; } = "#A78BFA";
 
     public bool BarEnabled { get; set; } = true;

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Ilot.Pages;
 using Ilot.Services;
 
 namespace Ilot;
@@ -13,9 +14,9 @@ public partial class IslandWindow
 {
     const double PageWidth = 416, SwipeDistance = 60;
 
-    CalendarPage _calendar = null!;
-    SystemPage _system = null!;
-    List<FrameworkElement> _pages = [];
+    ShelfPage _shelf = null!;
+    IIslandPage[] _allPages = []; // in display order
+    List<IIslandPage> _pages = []; // the enabled ones
     int _page;
 
     Point? _dragStart;
@@ -27,13 +28,14 @@ public partial class IslandWindow
     ShakeDetector _shake = null!;
     bool _shaken, _leaving;
 
-    FrameworkElement CurrentPage => _pages[_page];
+    IIslandPage CurrentPage => _pages[_page];
 
     void InitPages()
     {
-        _calendar = new CalendarPage((Style)FindResource("Pill"), (Style)FindResource("IconPill"));
-        _system = new SystemPage();
-        foreach (var p in new FrameworkElement[] { Home, _calendar, _system })
+        var pill = (Style)FindResource("Pill");
+        _shelf = new ShelfPage(_settings.ShelfFiles, () => SettingsStore.Default.Save(_settings), pill);
+        _allPages = [new HomePage(Home), new CalendarPage(pill, (Style)FindResource("IconPill")), new WeatherPage(), _shelf, new SystemPage()];
+        foreach (var p in _allPages.Select(p => p.View))
         {
             p.RenderTransform = new TranslateTransform();
             if (p == Home) continue;
@@ -42,13 +44,14 @@ public partial class IslandWindow
             p.Visibility = Visibility.Collapsed;
             Pages.Children.Add(p);
         }
-        _pages = [Home];
+        _pages = [_allPages[0]];
 
-        Island.PreviewMouseLeftButtonDown += (_, e) => { if (_view == View.Expanded) _dragStart = e.GetPosition(this); };
+        Island.PreviewMouseLeftButtonDown += (_, e) => { if (_view == View.Expanded && !RefusesSwipe(e.OriginalSource)) _dragStart = e.GetPosition(this); };
         Island.PreviewMouseMove += OnDrag;
         Island.PreviewMouseLeftButtonUp += (_, e) => { if (_dragging) e.Handled = true; EndDrag(e.GetPosition(this)); };
         Island.LostMouseCapture += (_, e) => { if (e.OriginalSource == Island) EndDrag(null); };
         Island.PreviewMouseWheel += (_, e) => { OnWheel(-e.Delta); e.Handled = true; };
+        InitDrop();
 
         var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
         _shake = new ShakeDetector(source.CompositionTarget.TransformToDevice.M11);
@@ -57,21 +60,15 @@ public partial class IslandWindow
 
     void ApplyPageSettings()
     {
-        var accent = Ui.ReadableOnBlack(Ui.Color(_settings.Accent, Colors.MediumPurple));
-        _calendar.Accent = Ui.Brush(accent);
-        _calendar.OnAccent = Ui.Luminance(accent) > 0.3 ? Brushes.Black : Brushes.White;
-        _calendar.ShowToday();
-
+        foreach (var p in _allPages) p.ApplySettings(_settings);
         var current = CurrentPage;
-        _pages = [Home];
-        if (_settings.ShowCalendar) _pages.Add(_calendar);
-        if (_settings.ShowSystem) _pages.Add(_system);
+        _pages = [.. _allPages.Where(p => p.IsWanted(_settings))];
         _page = Math.Max(0, _pages.IndexOf(current));
-        foreach (var p in new[] { Home, _calendar, _system })
+        foreach (var p in _allPages)
         {
             Offset(p).BeginAnimation(TranslateTransform.XProperty, null);
             Offset(p).X = 0;
-            p.Visibility = If(p == CurrentPage);
+            p.View.Visibility = If(p == CurrentPage);
         }
         BuildDots();
         UpdateActivity();
@@ -80,7 +77,7 @@ public partial class IslandWindow
         if (!_settings.ShakeToHide) _shaken = false;
     }
 
-    static TranslateTransform Offset(FrameworkElement page) => (TranslateTransform)page.RenderTransform;
+    static TranslateTransform Offset(IIslandPage page) => (TranslateTransform)page.View.RenderTransform;
 
     void BuildDots()
     {
@@ -107,27 +104,66 @@ public partial class IslandWindow
         int side = index > _page ? 1 : -1;
         _page = index;
         var to = CurrentPage;
-        if (to == _calendar) _calendar.ShowToday();
 
-        to.Visibility = Visibility.Visible;
+        to.View.Visibility = Visibility.Visible;
         double start = Offset(from).X;
         Offset(to).BeginAnimation(TranslateTransform.XProperty, null);
         Offset(to).X = start + side * PageWidth;
         Glide(to, 0, null);
-        Glide(from, -side * PageWidth, () => { if (CurrentPage != from) from.Visibility = Visibility.Collapsed; });
+        Glide(from, -side * PageWidth, () => { if (CurrentPage != from) from.View.Visibility = Visibility.Collapsed; });
         BuildDots();
         UpdateActivity();
         Resize();
     }
 
-    static void Glide(FrameworkElement page, double to, Action? done)
+    static void Glide(IIslandPage page, double to, Action? done)
     {
         var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(300)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
         if (done != null) a.Completed += (_, _) => done();
         Offset(page).BeginAnimation(TranslateTransform.XProperty, a);
     }
 
-    void UpdateActivity() => _system.SetActive(_view == View.Expanded && CurrentPage == _system && IsVisible);
+    void UpdateActivity()
+    {
+        foreach (var p in _allPages) p.SetActive(_view == View.Expanded && CurrentPage == p && IsVisible);
+    }
+
+    // ---- Files dropped on the island ----
+
+    void InitDrop()
+    {
+        _shelf.DragEnded += _leaveTimer.Start;
+        Island.DragEnter += OnFilesOver;
+        Island.DragOver += OnFilesOver;
+        Island.DragLeave += (_, _) => _leaveTimer.Start();
+        Island.Drop += (_, e) =>
+        {
+            e.Handled = true;
+            if (Accepts(e) && e.Data.GetData(DataFormats.FileDrop) is string[] files) _shelf.Add(files);
+            _leaveTimer.Start();
+        };
+    }
+
+    bool Accepts(DragEventArgs e) => _settings.ShowShelf && !_shelf.DraggingOut && e.Data.GetDataPresent(DataFormats.FileDrop);
+
+    // Files above the island open the shelf. "Link" when offered: the source must not think its files were moved.
+    void OnFilesOver(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        if (!Accepts(e)) return;
+        e.Effects = e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : e.AllowedEffects & DragDropEffects.Copy;
+        _leaveTimer.Stop();
+        if (_view != View.Expanded) SetView(View.Expanded);
+        if (CurrentPage != _shelf) GoTo(_pages.IndexOf(_shelf));
+    }
+
+    static bool RefusesSwipe(object source)
+    {
+        for (var d = source as DependencyObject; d is Visual; d = VisualTreeHelper.GetParent(d))
+            if (d is INoSwipe) return true;
+        return false;
+    }
 
     // ---- Drag ----
 

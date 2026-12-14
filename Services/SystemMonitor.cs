@@ -1,10 +1,14 @@
+using System.IO;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace Ilot.Services;
 
 // Percentages in [0,100]; null when the value is not available.
-public record SystemSample(double? Cpu, double RamUsedGb, double RamTotalGb, double? Gpu);
+public record SystemSample(
+    double? Cpu, double RamUsedGb, double RamTotalGb, double? Gpu,
+    double DiskUsedGb, double DiskTotalGb, double DownBytes, double UpBytes);
 
 public sealed class SystemMonitor : IDisposable
 {
@@ -45,6 +49,8 @@ public sealed class SystemMonitor : IDisposable
 
     readonly IntPtr _query, _gpu;
     long _idle, _total;
+    Dictionary<string, (long Down, long Up)> _traffic = [];
+    long _trafficAt;
 
     public static string CpuName { get; } = ReadCpuName();
     public static string GpuName { get; } = ReadGpuName();
@@ -68,7 +74,49 @@ public sealed class SystemMonitor : IDisposable
         var m = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
         GlobalMemoryStatusEx(ref m);
         const double gb = 1024.0 * 1024 * 1024;
-        return new(cpu, (m.TotalPhys - m.AvailPhys) / gb, m.TotalPhys / gb, ReadGpu());
+        var (diskUsed, diskTotal) = ReadDisk();
+        var (down, up) = ReadNetwork();
+        return new(cpu, (m.TotalPhys - m.AvailPhys) / gb, m.TotalPhys / gb, ReadGpu(), diskUsed / gb, diskTotal / gb, down, up);
+    }
+
+    // The Windows drive.
+    static (double Used, double Total) ReadDisk()
+    {
+        try
+        {
+            var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!);
+            return (d.TotalSize - d.TotalFreeSpace, d.TotalSize);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (0, 0); }
+    }
+
+    // Bytes per second of the busiest connected adapter: a sum would count virtual adapters twice.
+    (double Down, double Up) ReadNetwork()
+    {
+        long now = Environment.TickCount64;
+        var traffic = new Dictionary<string, (long Down, long Up)>();
+        try
+        {
+            foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType == NetworkInterfaceType.Loopback
+                    || n.GetIPProperties().GatewayAddresses.Count == 0) continue;
+                var s = n.GetIPStatistics();
+                traffic[n.Id] = (s.BytesReceived, s.BytesSent);
+            }
+        }
+        catch (NetworkInformationException) { } // adapter removed meanwhile
+
+        double seconds = (now - _trafficAt) / 1000.0;
+        (double Down, double Up) best = (0, 0);
+        foreach (var (id, t) in traffic)
+        {
+            if (seconds <= 0 || !_traffic.TryGetValue(id, out var old)) continue;
+            var rate = (Down: Math.Max(0, (t.Down - old.Down) / seconds), Up: Math.Max(0, (t.Up - old.Up) / seconds));
+            if (rate.Down + rate.Up > best.Down + best.Up) best = rate;
+        }
+        (_traffic, _trafficAt) = (traffic, now);
+        return best;
     }
 
     // Like Task Manager: sum the processes on each engine, then keep the busiest engine.
