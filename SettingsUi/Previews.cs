@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using static Ilot.Lang;
 
 namespace Ilot.SettingsUi;
 
@@ -70,7 +71,7 @@ static class Previews
             text.Text = item switch
             {
                 BarItem.HiddenIcons => "\uE70E", BarItem.Network => "\uE701", BarItem.Volume => "\uE995", BarItem.Battery => "\uEBAA",
-                BarItem.BatteryPercent => "80 %", BarItem.Clock => DateTime.Now.ToString("HH:mm"), _ => DateTime.Now.ToString("dd/MM"),
+                BarItem.BatteryPercent => T("{0} %", 80), BarItem.Clock => DateTime.Now.ToString("HH:mm"), _ => DateTime.Now.ToString(T("ddd d MMM"), Culture),
             };
             row.Children.Add(text);
         }
@@ -87,6 +88,17 @@ static class Previews
         ((Grid)desktop.Child).Children.Add(bar);
         return desktop;
     }
+
+    public static FrameworkElement Language(string code) => new Border
+    {
+        Height = 46, CornerRadius = new CornerRadius(9), Background = Ui.Brush(C("#2E2E36")),
+        Child = new TextBlock
+        {
+            Text = code == "" ? "\uE774" : code.ToUpperInvariant(), FontFamily = new(code == "" ? Icons : "Segoe UI Variable Display, Segoe UI"),
+            FontSize = code == "" ? 19 : 17, FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        },
+    };
 
     public static FrameworkElement BarStyleTile(BarStyle style, Settings s)
     {

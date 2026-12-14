@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -9,6 +8,7 @@ using Ilot.Services;
 using Microsoft.Win32;
 using Windows.Networking.Connectivity;
 using Forms = System.Windows.Forms;
+using static Ilot.Lang;
 
 namespace Ilot;
 
@@ -140,9 +140,9 @@ public sealed class BarWidgets : IDisposable
                 BarItem.Network => _network,
                 BarItem.Volume => VolumeService.Glyph(_volume.Level, _volume.Muted),
                 BarItem.Battery => ((char)((plugged ? 0xEBAB : 0xEBA0) + pct / 10)).ToString(),
-                BarItem.BatteryPercent => $"{pct} %",
+                BarItem.BatteryPercent => T("{0} %", pct),
                 BarItem.Clock => now.ToString("HH:mm"),
-                _ => now.ToString("ddd d MMM", CultureInfo.GetCultureInfo("fr-FR")),
+                _ => now.ToString(T("ddd d MMM"), Culture),
             };
         }
         LeftWidth = Measure(_left);

@@ -53,6 +53,8 @@ public class SettingsStore(string folder, Action<object?>? log = null)
                 settings.BarItems ??= [];
                 settings.ShelfFiles ??= [];
                 settings.WeatherCity ??= "";
+                settings.WeatherCityLanguage ??= "fr";
+                settings.Language ??= "";
             }
             return settings;
         }

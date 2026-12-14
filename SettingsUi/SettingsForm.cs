@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Forms = System.Windows.Forms;
+using static Ilot.Lang;
 
 namespace Ilot.SettingsUi;
 
@@ -95,7 +96,7 @@ sealed class SettingsForm
         {
             int choice = i;
             var option = new RadioButton { Style = Style("Segment"), Content = options[i], IsChecked = i == index };
-            AutomationProperties.SetName(option, $"{title} : {options[i]}");
+            AutomationProperties.SetName(option, T("{0} : {1}", title, options[i]));
             option.Click += (_, _) => { set(choice); _changed(); };
             panel.Children.Add(option);
         }
@@ -110,7 +111,7 @@ sealed class SettingsForm
         foreach (var color in Palette)
         {
             var dot = new RadioButton { Style = Style("ColorDot"), Background = Ui.Brush(Ui.Color(color, System.Windows.Media.Colors.Gray)), ToolTip = color };
-            AutomationProperties.SetName(dot, $"{title} : {color}");
+            AutomationProperties.SetName(dot, T("{0} : {1}", title, color));
             dot.Click += (_, _) => Pick(color);
             panel.Children.Add(dot);
             OnRefresh(() => dot.IsChecked = IsCurrent(color));
@@ -118,8 +119,8 @@ sealed class SettingsForm
 
         // The last one shows the colour when it is not in the palette, and opens the full picker.
         var glyph = Icon("\uE70F", 9);
-        var custom = new RadioButton { Style = Style("ColorDot"), Content = glyph, ToolTip = "Choisir une autre couleur…" };
-        AutomationProperties.SetName(custom, $"{title} : autre couleur");
+        var custom = new RadioButton { Style = Style("ColorDot"), Content = glyph, ToolTip = T("Choisir une autre couleur…") };
+        AutomationProperties.SetName(custom, T("{0} : autre couleur", title));
         custom.Click += (_, _) =>
         {
             var c = Ui.Color(get(), System.Windows.Media.Colors.Gray);

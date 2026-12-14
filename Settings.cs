@@ -9,6 +9,8 @@ public enum BarItem { HiddenIcons, Network, Volume, Battery, BatteryPercent, Clo
 
 public class Settings
 {
+    public string Language { get; set; } = ""; // empty: the language of Windows
+
     public bool IslandEnabled { get; set; } = true;
     public bool ShowMedia { get; set; } = true;
     public bool ShowVolume { get; set; } = true;
@@ -22,6 +24,7 @@ public class Settings
     public bool ShowPrivacy { get; set; } = true;
     public bool ShowWeather { get; set; } // uses the Internet
     public string WeatherCity { get; set; } = "";
+    public string WeatherCityLanguage { get; set; } = "fr"; // the one it was typed in: "Cologne" is another town in Italian
     public List<string> ShelfFiles { get; set; } = [];
     public bool ShakeToHide { get; set; } = true;
     public IslandStyle IslandStyle { get; set; } = IslandStyle.Pill;

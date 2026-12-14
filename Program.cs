@@ -44,6 +44,7 @@ public static class Program
 
         StartupEntry.Repair();
         var settings = SettingsStore.Default.Load();
+        Lang.Use(settings.Language);
         var media = new MediaService();
         var notifications = new NotificationService();
         using var cts = new CancellationTokenSource();

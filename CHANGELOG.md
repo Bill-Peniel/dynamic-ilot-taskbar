@@ -2,6 +2,12 @@
 
 La partie d'une version est reprise telle quelle dans la description de sa release.
 
+## 1.3.0
+
+### Ajouté
+- **Choix de la langue** dans Réglages > Général : français, anglais, espagnol, portugais (Brésil) ou allemand. Le changement est immédiat. En mode automatique, Ilot suit la langue de Windows.
+- Dates, nombres et unités adaptés à la langue.
+
 ## 1.2.0
 
 ### Ajouté

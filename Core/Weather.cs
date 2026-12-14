@@ -34,7 +34,7 @@ public static class Weather
             now.GetProperty("weather_code").GetInt32(), days);
     }
 
-    // WMO weather codes.
+    // WMO weather codes. The labels are translated by the caller.
     public static (string Icon, string Label) Describe(int code) => code switch
     {
         0 => ("☀", "Ciel dégagé"),

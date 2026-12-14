@@ -1,17 +1,17 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Ilot.Services;
+using static Ilot.Lang;
 
 namespace Ilot.Pages;
 
 public class SystemPage : StackPanel, IIslandPage
 {
-    readonly Meter _cpu = new("Processeur", SystemMonitor.CpuName);
-    readonly Meter _ram = new("Mémoire", "");
-    readonly Meter _gpu = new("Carte graphique", SystemMonitor.GpuName);
-    readonly Meter _disk = new("Disque", "", 85, 95);
+    readonly Meter _cpu = new(SystemMonitor.CpuName);
+    readonly Meter _ram = new("");
+    readonly Meter _gpu = new(SystemMonitor.GpuName);
+    readonly Meter _disk = new("", 85, 95);
     readonly TextBlock _network = new() { Text = "…", FontSize = 13, FontWeight = FontWeights.SemiBold };
     CancellationTokenSource? _running;
 
@@ -21,12 +21,20 @@ public class SystemPage : StackPanel, IIslandPage
     public SystemPage()
     {
         Width = 380;
-        Children.Add(new TextBlock { Text = "Performances", FontSize = 17, FontWeight = FontWeights.SemiBold });
+        var title = new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold };
+        Children.Add(title);
+        Follow(title, TextBlock.TextProperty, "Performances");
+        Follow(_cpu.Title, TextBlock.TextProperty, "Processeur");
+        Follow(_ram.Title, TextBlock.TextProperty, "Mémoire");
+        Follow(_gpu.Title, TextBlock.TextProperty, "Carte graphique");
+        Follow(_disk.Title, TextBlock.TextProperty, "Disque");
         foreach (var m in new[] { _cpu, _ram, _gpu, _disk }) Children.Add(m);
         var line = new DockPanel { Margin = new Thickness(0, 13, 0, 0) };
         DockPanel.SetDock(_network, Dock.Right);
         line.Children.Add(_network);
-        line.Children.Add(new TextBlock { Text = "Réseau", FontSize = 13 });
+        var network = new TextBlock { FontSize = 13 };
+        line.Children.Add(network);
+        Follow(network, TextBlock.TextProperty, "Réseau");
         Children.Add(line);
     }
 
@@ -51,9 +59,9 @@ public class SystemPage : StackPanel, IIslandPage
                 var s = await Task.Run(monitor.Read);
                 if (ct.IsCancellationRequested) return;
                 _cpu.Set(s.Cpu);
-                _ram.Set(100 * s.RamUsedGb / s.RamTotalGb, $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} Go".Replace('.', ','));
+                _ram.Set(100 * s.RamUsedGb / s.RamTotalGb, T("{0:0.0} / {1:0.0} Go", s.RamUsedGb, s.RamTotalGb));
                 _gpu.Set(s.Gpu);
-                _disk.Set(s.DiskTotalGb > 0 ? 100 * s.DiskUsedGb / s.DiskTotalGb : null, $"{s.DiskUsedGb:0} / {s.DiskTotalGb:0} Go");
+                _disk.Set(s.DiskTotalGb > 0 ? 100 * s.DiskUsedGb / s.DiskTotalGb : null, T("{0:0} / {1:0} Go", s.DiskUsedGb, s.DiskTotalGb));
                 _network.Text = $"↓ {Rate(s.DownBytes)}   ↑ {Rate(s.UpBytes)}";
                 await Task.Delay(1000, ct);
             }
@@ -62,10 +70,7 @@ public class SystemPage : StackPanel, IIslandPage
         catch (Exception e) { Log.Write(e); }
     }
 
-    static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-
-    static string Rate(double bytes) => bytes >= 1e6
-        ? (bytes / 1e6).ToString("0.0", Fr) + " Mo/s" : (bytes / 1e3).ToString("0", Fr) + " ko/s";
+    static string Rate(double bytes) => bytes >= 1e6 ? T("{0:0.0} Mo/s", bytes / 1e6) : T("{0:0} ko/s", bytes / 1e3);
 
     // Name, detail and figure on one line, bar below. The fill carries severity, always with a word.
     class Meter : StackPanel
@@ -80,7 +85,9 @@ public class SystemPage : StackPanel, IIslandPage
 
         readonly double _warnAt, _criticalAt;
 
-        public Meter(string name, string detail, double warnAt = 75, double criticalAt = 90)
+        public TextBlock Title { get; } = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+
+        public Meter(string detail, double warnAt = 75, double criticalAt = 90)
         {
             (_warnAt, _criticalAt) = (warnAt, criticalAt);
             Margin = new Thickness(0, 13, 0, 0);
@@ -89,7 +96,7 @@ public class SystemPage : StackPanel, IIslandPage
             _detail = new() { Text = detail, FontSize = 12, Foreground = Ui.DimText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 1, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             var line = new DockPanel();
             foreach (var right in new[] { _value, _state }) { DockPanel.SetDock(right, Dock.Right); line.Children.Add(right); }
-            line.Children.Add(new TextBlock { Text = name, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            line.Children.Add(Title);
             line.Children.Add(_detail);
             Children.Add(line);
 
@@ -102,12 +109,12 @@ public class SystemPage : StackPanel, IIslandPage
         public void Set(double? percent, string? detail = null)
         {
             if (detail != null) _detail.Text = detail;
-            _value.Text = percent is { } p ? $"{p:0} %" : "n. d.";
+            _value.Text = percent is { } p ? T("{0:0} %", p) : T("n. d.");
             double v = percent ?? 0;
             _fill.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(v / 100 * Full, TimeSpan.FromMilliseconds(300)));
             var level = v >= _criticalAt ? Critical : v >= _warnAt ? Warning : Normal;
             Paint(level);
-            _state.Text = v >= _criticalAt ? "⚠ Saturé" : v >= _warnAt ? "⚠ Élevé" : "";
+            _state.Text = v >= _criticalAt ? T("⚠ Saturé") : v >= _warnAt ? T("⚠ Élevé") : "";
             _state.Foreground = level.Fill;
         }
 

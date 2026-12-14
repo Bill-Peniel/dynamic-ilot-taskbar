@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Ilot.Core;
 using Ilot.Services;
+using static Ilot.Lang;
 
 namespace Ilot.Pages;
 
@@ -19,7 +20,7 @@ public class ShelfPage : StackPanel, IIslandPage
     readonly UniformGrid _tiles = new() { Columns = 5, Rows = 2, Height = 148 };
     readonly TextBlock _empty = new()
     {
-        Text = "Déposez des fichiers ici pour les garder sous la main", FontSize = 13, Foreground = Ui.DimText,
+        FontSize = 13, Foreground = Ui.DimText,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
     };
     bool _active;
@@ -37,11 +38,15 @@ public class ShelfPage : StackPanel, IIslandPage
         _shelf = new Shelf(files);
         Width = 380;
         var header = new DockPanel { Height = 30, Margin = new Thickness(0, 0, 0, 8) };
-        _clear = new Button { Content = "Vider", Style = pill, Margin = new Thickness() };
+        _clear = new Button { Style = pill, Margin = new Thickness() };
         _clear.Click += (_, _) => { _shelf.Clear(); Changed(); };
         DockPanel.SetDock(_clear, Dock.Right);
         header.Children.Add(_clear);
-        header.Children.Add(new TextBlock { Text = "Étagère", FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        var title = new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        header.Children.Add(title);
+        Follow(title, TextBlock.TextProperty, "Étagère");
+        Follow(_clear, ContentControl.ContentProperty, "Vider");
+        Follow(_empty, TextBlock.TextProperty, "Déposez des fichiers ici pour les garder sous la main");
         Children.Add(header);
 
         var area = new Grid();
@@ -112,13 +117,14 @@ public class ShelfPage : StackPanel, IIslandPage
             {
                 Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = Ui.Brush(Color.FromRgb(0x3F, 0x3F, 0x46)),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 3, 3, 0), Visibility = Visibility.Hidden, ToolTip = "Retirer de l'étagère",
+                Margin = new Thickness(0, 3, 3, 0), Visibility = Visibility.Hidden,
                 Child = new TextBlock
                 {
                     Text = "", FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 8,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 },
             };
+            Follow(remove, ToolTipProperty, "Retirer de l'étagère");
             var grid = new Grid();
             grid.Children.Add(content);
             grid.Children.Add(remove);

@@ -10,19 +10,19 @@ public class WeatherService
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
     static readonly TimeSpan Fresh = TimeSpan.FromMinutes(30);
 
-    string? _city;
+    string? _city, _language;
     Place? _place;
     WeatherReport? _report;
     DateTime _at;
 
     // Null when the city is unknown. Throws when the service cannot be reached.
-    public async Task<(Place Place, WeatherReport Report)?> GetAsync(string city, CancellationToken ct)
+    public async Task<(Place Place, WeatherReport Report)?> GetAsync(string city, string language, CancellationToken ct)
     {
-        if (city != _city) (_city, _place, _report) = (city, null, null);
+        if (city != _city || language != _language) (_city, _language, _place, _report) = (city, language, null, null);
         if (_place == null)
         {
             var found = Weather.ParsePlace(await Http.GetStringAsync(
-                $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language=fr", ct));
+                $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language={language}", ct));
             if (found == null) return null;
             _place = found;
         }

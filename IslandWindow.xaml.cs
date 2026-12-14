@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Media;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,14 +9,13 @@ using System.Windows.Threading;
 using Ilot.Core;
 using Ilot.Services;
 using Forms = System.Windows.Forms;
+using static Ilot.Lang;
 
 namespace Ilot;
 
 public partial class IslandWindow : Window
 {
     enum View { Compact, Toast, Expanded }
-
-    static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
 
     readonly Settings _settings;
     readonly MediaService _media;
@@ -74,8 +72,14 @@ public partial class IslandWindow : Window
         _clock.Tick += (_, _) => Tick();
 
         var menu = new ContextMenu();
-        menu.Items.Add(MenuEntry("Réglages…", OpenSettings));
-        menu.Items.Add(MenuEntry("Quitter Ilot", () => QuitRequested?.Invoke()));
+        void Fill()
+        {
+            menu.Items.Clear();
+            menu.Items.Add(MenuEntry(T("Réglages…"), OpenSettings));
+            menu.Items.Add(MenuEntry(T("Quitter Ilot"), () => QuitRequested?.Invoke()));
+        }
+        Fill(); // an empty menu would not open
+        menu.Opened += (_, _) => Fill();
         menu.Closed += (_, _) => _leaveTimer.Start();
         Island.ContextMenu = menu;
 
@@ -174,15 +178,15 @@ public partial class IslandWindow : Window
 
         int pct = (int)Math.Round(s.BatteryLifePercent * 100);
         bool plugged = s.PowerLineStatus == Forms.PowerLineStatus.Online;
-        BatteryText.Text = $"{pct} %";
+        BatteryText.Text = T("{0} %", pct);
         BatteryIcon.Text = plugged ? "\uEBB5" : pct <= BatteryAlerts.LowPercent ? "\uEBA2" : pct <= 60 ? "\uEBA5" : "\uEBAA";
         BatteryIcon.Foreground = plugged ? Brushes.LightGreen : pct <= BatteryAlerts.LowPercent ? Brushes.Tomato : Brushes.White;
 
         switch (_batteryAlerts.Update(pct, plugged, _settings.ShowBattery))
         {
-            case BatteryAlert.PluggedIn: ShowToast(BatteryIcon.Text, "En charge", null, null, 2.5, $"{pct} %"); break;
-            case BatteryAlert.Unplugged: ShowToast(BatteryIcon.Text, "Sur batterie", null, null, 2.5, $"{pct} %"); break;
-            case BatteryAlert.Low: ShowToast(BatteryIcon.Text, "Batterie faible", null, null, 4, $"{pct} %"); break;
+            case BatteryAlert.PluggedIn: ShowToast(BatteryIcon.Text, T("En charge"), null, null, 2.5, BatteryText.Text); break;
+            case BatteryAlert.Unplugged: ShowToast(BatteryIcon.Text, T("Sur batterie"), null, null, 2.5, BatteryText.Text); break;
+            case BatteryAlert.Low: ShowToast(BatteryIcon.Text, T("Batterie faible"), null, null, 4, BatteryText.Text); break;
         }
     }
 
@@ -192,7 +196,7 @@ public partial class IslandWindow : Window
     {
         if (!_countdown.Expire(DateTime.Now)) return;
         SystemSounds.Exclamation.Play();
-        ShowToast("\uE916", "Minuteur terminé", null, null, 6);
+        ShowToast("\uE916", T("Minuteur terminé"), null, null, 6);
     }
 
     void OnTimerStart(object sender, RoutedEventArgs e)
@@ -224,7 +228,7 @@ public partial class IslandWindow : Window
     {
         var now = DateTime.Now;
         CompactTime.Text = BigTime.Text = now.ToString("HH:mm");
-        DateText.Text = now.ToString("dddd d MMMM", Fr);
+        DateText.Text = now.ToString(T("dddd d MMMM"), Culture);
         RefreshMedia();
         foreach (var p in _pages) p.Tick();
 
@@ -234,7 +238,7 @@ public partial class IslandWindow : Window
         if (left is { } l)
         {
             TimerText.Text = CompactTimerText.Text = Clock(l < TimeSpan.Zero ? TimeSpan.Zero : l);
-            TimerPauseButton.Content = _countdown.IsPaused ? "Reprendre" : "Pause";
+            TimerPauseButton.Content = _countdown.IsPaused ? T("Reprendre") : T("Pause");
         }
 
         var game = _settings.ShowGames ? _games.Current : null;
@@ -244,15 +248,15 @@ public partial class IslandWindow : Window
             GameName.Text = game.Name;
             GameTime.Text = CompactGameText.Text = Elapsed(now - game.Since);
         }
-        ShowPrivacy(CompactCamera, CameraPanel, CameraText, "Caméra", _privacy.Camera);
-        ShowPrivacy(CompactMicrophone, MicrophonePanel, MicrophoneText, "Micro", _privacy.Microphone);
+        ShowPrivacy(CompactCamera, CameraPanel, CameraText, T("Caméra"), _privacy.Camera);
+        ShowPrivacy(CompactMicrophone, MicrophonePanel, MicrophoneText, T("Micro"), _privacy.Microphone);
         Resize();
     }
 
     void ShowPrivacy(UIElement compact, UIElement panel, TextBlock text, string device, string? app)
     {
         compact.Visibility = panel.Visibility = If(_settings.ShowPrivacy && app != null);
-        text.Text = $"{device} : {app}";
+        text.Text = T("{0} : {1}", device, app);
     }
 
     void RefreshMedia()

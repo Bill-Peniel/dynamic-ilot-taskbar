@@ -29,6 +29,9 @@ Gratuit, sans abonnement, sans injection dans l'Explorateur.
 
 ## Fonctions
 
+**Langues** : français, anglais, espagnol, portugais (Brésil) et allemand. L'app suit celle de Windows, ou celle choisie dans
+les réglages.
+
 **L'île**
 - Deux styles : pilule flottante ou encoche de MacBook, avec un fond plus ou moins transparent.
 - Musique en cours avec commandes, volume, batterie, heure et minuteur.
@@ -128,6 +131,7 @@ rien n'est publié.
 | `TaskbarStyler.cs`, `BarWidgets.cs`, `BackdropWindow.cs` | La barre, les icônes ajoutées, le fond |
 | `Settings.cs`, `SettingsStore.cs` | Réglages et leur fichier |
 | `SettingsUi/` | Fenêtre de réglages : rubriques, lignes, aperçus |
+| `Lang.cs`, `Languages/` | Traductions |
 | `tests/` | Tests automatisés (xUnit) |
 | `assets/make_icon.py` | Génère le logo (Python et Pillow) |
 
@@ -147,6 +151,9 @@ La position des icônes vient de UI Automation.
 
 Pendant que la barre masquée glisse à l'écran, l'Explorateur ne répond plus et tout appel sur sa fenêtre bloque.
 La découpe et l'opacité sont donc préparées avant, dès que la souris touche le bas de l'écran.
+
+Les textes sont écrits en français dans le code, via `T("…")`, et traduits dans `Languages/<code>.json`. Un test vérifie
+qu'aucune traduction ne manque. Pour ajouter une langue : un fichier JSON et une ligne dans `Lang.Languages`.
 
 Pour ajouter une page à l'île : une classe `IIslandPage`, à inscrire dans `IslandWindow.InitPages`.
 
